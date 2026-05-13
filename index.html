@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Family Trip Planner ✈️</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --sky:#0EA5E9;--sun:#FBBF24;--coral:#F97316;--mint:#10B981;--lavender:#8B5CF6;--rose:#F43F5E;--teal:#14B8A6;--amber:#F59E0B;
+  --bg:#FFF8F0;--card:#fff;--text:#1e1b18;--muted:#78716c;--border:#e8e0d8;
+}
+body{font-family:'Nunito',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+
+.banner{position:relative;background:linear-gradient(135deg,#0EA5E9 0%,#8B5CF6 50%,#F43F5E 100%);padding:28px 24px 60px;text-align:center;overflow:hidden;}
+.banner::after{content:'';position:absolute;bottom:-2px;left:0;width:100%;height:48px;background:var(--bg);clip-path:ellipse(55% 100% at 50% 100%);}
+.banner-emoji{font-size:42px;display:block;animation:float 3s ease-in-out infinite;}
+.trip-name-inp{font-family:'Pacifico',cursive;font-size:clamp(22px,5vw,40px);color:#fff;background:transparent;border:none;outline:none;text-align:center;border-bottom:2px dashed rgba(255,255,255,.5);width:90%;max-width:500px;margin-top:6px;}
+.trip-name-inp::placeholder{color:rgba(255,255,255,.6);}
+.sync-row{display:flex;justify-content:center;gap:10px;margin-top:12px;flex-wrap:wrap;}
+.sync-pill{font-size:12px;font-weight:700;padding:4px 14px;border-radius:20px;letter-spacing:.04em;}
+.sync-live{background:#dcfce7;color:#15803d;}
+.sync-saving{background:#fef3c7;color:#b45309;}
+.sync-error{background:#fee2e2;color:#dc2626;}
+.sync-init{background:rgba(255,255,255,.25);color:#fff;}
+.cfg-btn{font-size:12px;font-weight:800;padding:5px 14px;border-radius:20px;border:2px solid rgba(255,255,255,.5);background:transparent;color:#fff;cursor:pointer;font-family:'Nunito',sans-serif;}
+.cfg-btn:hover{background:rgba(255,255,255,.2);}
+
+.stats-row{display:flex;gap:12px;padding:0 20px;margin:-28px auto 0;max-width:720px;position:relative;z-index:10;flex-wrap:wrap;justify-content:center;}
+.stat-pill{background:#fff;border-radius:18px;padding:14px 18px;box-shadow:0 4px 20px rgba(0,0,0,.1);text-align:center;min-width:120px;flex:1;transition:transform .2s,box-shadow .2s;}
+.stat-pill:hover{transform:translateY(-4px);box-shadow:0 8px 28px rgba(0,0,0,.14);}
+.stat-val{font-size:28px;font-weight:800;line-height:1;}
+.stat-lbl{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-top:4px;}
+.s1 .stat-val{color:var(--sky);}
+.s2 .stat-val{color:var(--coral);}
+.s3 .stat-val{color:var(--mint);}
+.s4 .stat-val{color:var(--lavender);}
+
+.prog-wrap{max-width:680px;margin:24px auto 0;padding:0 20px;}
+.prog-labels{display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:7px;}
+.prog-track{height:14px;background:#e9e4de;border-radius:99px;overflow:hidden;}
+.prog-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--sky),var(--lavender),var(--rose));transition:width .5s cubic-bezier(.34,1.56,.64,1);}
+
+.toolbar{max-width:680px;margin:20px auto 0;padding:0 20px;display:flex;gap:8px;flex-wrap:wrap;}
+.btn{font-family:'Nunito',sans-serif;font-size:13px;font-weight:800;padding:10px 20px;border-radius:50px;border:none;cursor:pointer;transition:all .18s;display:inline-flex;align-items:center;gap:6px;letter-spacing:.02em;}
+.btn:hover{transform:translateY(-2px);box-shadow:0 5px 16px rgba(0,0,0,.15);}
+.btn:active{transform:scale(.97);}
+.btn-add{background:linear-gradient(135deg,var(--sky),var(--lavender));color:#fff;box-shadow:0 3px 14px rgba(139,92,246,.35);}
+.btn-export{background:#fff;color:var(--coral);border:2px solid var(--coral);}
+.btn-import{background:#fff;color:var(--mint);border:2px solid var(--mint);}
+.btn-clear{background:#fff;color:var(--rose);border:2px solid var(--rose);}
+
+.days-wrap{max-width:680px;margin:24px auto 60px;padding:0 20px;}
+
+/* Day color themes */
+.dc0{--dc:#0EA5E9;--dcl:#e0f2fe;}
+.dc1{--dc:#F97316;--dcl:#fff7ed;}
+.dc2{--dc:#10B981;--dcl:#ecfdf5;}
+.dc3{--dc:#8B5CF6;--dcl:#f5f3ff;}
+.dc4{--dc:#F43F5E;--dcl:#fff1f2;}
+.dc5{--dc:#14B8A6;--dcl:#f0fdfa;}
+.dc6{--dc:#F59E0B;--dcl:#fffbeb;}
+.dc7{--dc:#EC4899;--dcl:#fdf2f8;}
+
+.day-card{background:#fff;border-radius:22px;margin-bottom:18px;box-shadow:0 2px 16px rgba(0,0,0,.07);overflow:hidden;transition:box-shadow .2s,transform .2s;animation:slideIn .35s cubic-bezier(.34,1.56,.64,1) both;}
+.day-card:hover{box-shadow:0 8px 32px rgba(0,0,0,.12);transform:translateY(-2px);}
+@keyframes slideIn{from{opacity:0;transform:translateY(22px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+.day-top{background:var(--dc);padding:14px 18px;display:flex;align-items:center;gap:10px;cursor:pointer;flex-wrap:wrap;}
+.day-num-badge{background:rgba(255,255,255,.28);color:#fff;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:4px 11px;border-radius:20px;flex-shrink:0;}
+.day-date-inp{font-family:'Nunito',sans-serif;font-size:12px;font-weight:700;color:rgba(255,255,255,.88);background:transparent;border:none;outline:none;}
+.day-date-inp:focus{border-bottom:1.5px solid rgba(255,255,255,.7);}
+.day-title-inp{font-family:'Nunito',sans-serif;font-size:16px;font-weight:800;color:#fff;background:transparent;border:none;outline:none;flex:1;min-width:120px;text-shadow:0 1px 4px rgba(0,0,0,.1);}
+.day-title-inp::placeholder{color:rgba(255,255,255,.6);}
+.day-title-inp:focus{border-bottom:2px solid rgba(255,255,255,.6);}
+.day-count-pill{background:rgba(255,255,255,.25);color:#fff;font-size:12px;font-weight:800;padding:3px 11px;border-radius:20px;flex-shrink:0;white-space:nowrap;}
+.col-btn{background:rgba(255,255,255,.22);border:none;color:#fff;font-size:16px;width:30px;height:30px;border-radius:50%;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:transform .25s,background .15s;}
+.col-btn:hover{background:rgba(255,255,255,.38);}
+.day-card.collapsed .col-btn{transform:rotate(-90deg);}
+.day-del-btn{background:rgba(255,255,255,.18);border:none;color:rgba(255,255,255,.85);font-size:15px;width:30px;height:30px;border-radius:50%;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:background .15s;}
+.day-del-btn:hover{background:rgba(255,255,255,.38);color:#fff;}
+
+.day-stripe{height:5px;background:rgba(0,0,0,.09);}
+.day-stripe-fill{height:5px;background:rgba(255,255,255,.55);transition:width .4s ease;}
+
+.day-body{padding:4px 18px 16px;background:var(--dcl);}
+.day-card.collapsed .day-body{display:none;}
+
+.item-row{display:flex;align-items:flex-start;gap:10px;padding:11px 0;border-bottom:1.5px dashed rgba(0,0,0,.07);animation:fadeItem .25s ease both;}
+@keyframes fadeItem{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+.item-row:last-of-type{border-bottom:none;}
+
+.chk{width:26px;height:26px;border-radius:50%;border:2.5px solid var(--dc);background:#fff;cursor:pointer;flex-shrink:0;margin-top:1px;display:flex;align-items:center;justify-content:center;transition:all .2s cubic-bezier(.34,1.56,.64,1);}
+.chk:hover{transform:scale(1.18);box-shadow:0 0 0 4px rgba(0,0,0,.06);}
+.chk.done{background:var(--dc);border-color:var(--dc);}
+.chk.done::after{content:'✓';font-size:13px;color:#fff;font-weight:800;}
+
+.item-inner{flex:1;min-width:0;}
+.item-name-inp{font-family:'Nunito',sans-serif;font-size:14px;font-weight:700;border:none;background:transparent;outline:none;width:100%;color:var(--text);transition:color .2s;}
+.item-name-inp.done{text-decoration:line-through;color:var(--muted);}
+.item-name-inp:focus{border-bottom:1.5px solid var(--dc);}
+.item-note-inp{font-family:'Nunito',sans-serif;font-size:12px;font-weight:600;border:none;background:transparent;outline:none;width:100%;color:var(--muted);margin-top:2px;}
+.item-note-inp::placeholder{color:#c0b9b2;}
+.item-note-inp:focus{border-bottom:1px dashed var(--border);}
+
+.tag-badge{font-size:11px;font-weight:800;padding:3px 10px;border-radius:20px;border:none;cursor:pointer;letter-spacing:.02em;flex-shrink:0;outline:none;appearance:none;-webkit-appearance:none;}
+.tag-sightseeing{background:#dbeafe;color:#1d4ed8;}
+.tag-food{background:#fef3c7;color:#92400e;}
+.tag-transport{background:#dcfce7;color:#15803d;}
+.tag-hotel{background:#ede9fe;color:#6d28d9;}
+.tag-activity{background:#ffe4e6;color:#be123c;}
+
+.item-del{background:none;border:none;color:#d1c9c0;font-size:15px;cursor:pointer;padding:0 3px;flex-shrink:0;transition:color .15s;}
+.item-del:hover{color:var(--rose);}
+
+.add-row{display:flex;gap:6px;padding:12px 0 4px;align-items:center;flex-wrap:wrap;}
+.add-inp{flex:1;min-width:140px;font-family:'Nunito',sans-serif;font-size:13px;font-weight:600;border:2px solid rgba(0,0,0,.12);border-radius:50px;padding:8px 15px;background:#fff;color:var(--text);outline:none;transition:border-color .15s,box-shadow .15s;}
+.add-inp:focus{border-color:var(--dc);box-shadow:0 0 0 3px rgba(0,0,0,.06);}
+.add-inp::placeholder{color:#c0b9b2;}
+.add-tag-sel{font-size:12px;border:2px solid rgba(0,0,0,.12);border-radius:50px;padding:7px 10px;background:#fff;color:var(--muted);outline:none;cursor:pointer;font-family:'Nunito',sans-serif;font-weight:700;}
+.add-item-btn{background:var(--dc);color:#fff;border:none;border-radius:50px;padding:9px 18px;font-family:'Nunito',sans-serif;font-size:13px;font-weight:800;cursor:pointer;transition:all .15s;white-space:nowrap;}
+.add-item-btn:hover{filter:brightness(1.1);transform:scale(1.05);}
+
+.empty-state{text-align:center;padding:60px 20px;color:var(--muted);}
+.empty-big{font-size:60px;margin-bottom:14px;animation:float 3s ease-in-out infinite;}
+.empty-state p{font-size:15px;font-weight:600;line-height:1.8;}
+
+#confetti-canvas{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:9999;}
+
+.setup-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px;backdrop-filter:blur(6px);}
+.setup-box{background:#fff;border-radius:24px;padding:32px 28px;max-width:520px;width:100%;box-shadow:0 28px 70px rgba(0,0,0,.22);animation:slideIn .35s cubic-bezier(.34,1.56,.64,1);}
+.setup-box h2{font-family:'Pacifico',cursive;font-size:26px;color:var(--text);margin-bottom:8px;}
+.setup-box p,.setup-box li{font-size:13px;color:var(--muted);line-height:1.8;font-weight:600;}
+.setup-box ol{padding-left:18px;margin-bottom:16px;}
+.setup-box a{color:var(--sky);}
+.setup-label{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px;}
+.setup-ta{width:100%;font-size:12px;font-family:'Courier New',monospace;border:2px solid var(--border);border-radius:12px;padding:12px;height:148px;resize:vertical;outline:none;background:#faf8f6;color:var(--text);margin-bottom:12px;}
+.setup-ta:focus{border-color:var(--sky);}
+.setup-err{font-size:12px;color:var(--rose);margin-bottom:10px;font-weight:700;display:none;}
+
+.footer{text-align:center;font-size:12px;font-weight:700;color:#c7bfb8;padding:20px;letter-spacing:.04em;}
+
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+@keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.4)}100%{transform:scale(1)}}
+.pop{animation:pop .3s ease;}
+</style>
+</head>
+<body>
+
+<canvas id="confetti-canvas"></canvas>
+
+<div class="setup-overlay" id="setup-screen">
+  <div class="setup-box">
+    <h2>🔥 Connect Firebase</h2>
+    <p>Paste your Firebase config so your whole family shares the same live itinerary!</p>
+    <ol>
+      <li>Go to <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a></li>
+      <li>Create a project → Add Web App → copy config</li>
+      <li>Enable Firestore → Start in test mode</li>
+      <li>In Rules set: <code>allow read, write: if true;</code></li>
+    </ol>
+    <label class="setup-label">Firebase Config JSON</label>
+    <textarea class="setup-ta" id="cfg-inp" placeholder='{
+  "apiKey": "AIza...",
+  "authDomain": "your-app.firebaseapp.com",
+  "projectId": "your-app-id",
+  "storageBucket": "...",
+  "messagingSenderId": "...",
+  "appId": "..."
+}'></textarea>
+    <div class="setup-err" id="setup-err"></div>
+    <button class="btn btn-add" onclick="connectFirebase()">🚀 Connect &amp; Save →</button>
+    <p style="margin-top:10px;font-size:11px;">Config saves in your browser — one-time setup per device.</p>
+  </div>
+</div>
+
+<div class="banner">
+  <span class="banner-emoji">✈️</span>
+  <input class="trip-name-inp" id="trip-name" value="Our Family Adventure" placeholder="Name your trip!"/>
+  <div class="sync-row">
+    <span class="sync-pill sync-init" id="sync-badge">● connecting…</span>
+    <button class="cfg-btn" onclick="showSetup()">⚙ Config</button>
+  </div>
+</div>
+
+<div class="stats-row">
+  <div class="stat-pill s1"><div class="stat-val" id="s-days">0</div><div class="stat-lbl">Days</div></div>
+  <div class="stat-pill s2"><div class="stat-val" id="s-plans">0</div><div class="stat-lbl">Plans</div></div>
+  <div class="stat-pill s3"><div class="stat-val" id="s-done">0</div><div class="stat-lbl">Completed</div></div>
+  <div class="stat-pill s4"><div class="stat-val" id="s-pct">0%</div><div class="stat-lbl">Progress</div></div>
+</div>
+
+<div class="prog-wrap">
+  <div class="prog-labels"><span>✨ Trip Progress</span><span id="prog-txt">0 / 0 done</span></div>
+  <div class="prog-track"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+</div>
+
+<div class="toolbar">
+  <button class="btn btn-add" onclick="addDay()">＋ Add Day</button>
+  <button class="btn btn-export" onclick="exportData()">⬇ Export</button>
+  <button class="btn btn-import" onclick="importData()">⬆ Import</button>
+  <button class="btn btn-clear" onclick="clearAll()">✕ Clear All</button>
+</div>
+
+<div class="days-wrap" id="days-wrap"></div>
+<div class="footer" id="footer-hint" style="display:none">🌍 Changes sync live to Firebase · Share the URL with your family 💛</div>
+
+<script>
+/* ── Confetti ── */
+const cvs=document.getElementById('confetti-canvas');
+const ctx2=cvs.getContext('2d');
+function resizeCvs(){cvs.width=window.innerWidth;cvs.height=window.innerHeight;}
+resizeCvs();window.addEventListener('resize',resizeCvs);
+let particles=[],confRunning=false;
+const CONF_COLORS=['#0EA5E9','#F97316','#10B981','#8B5CF6','#F43F5E','#FBBF24','#14B8A6','#EC4899'];
+function spawnConfetti(x,y){
+  for(let i=0;i<30;i++)particles.push({x,y,vx:(Math.random()-.5)*9,vy:-(Math.random()*9+4),color:CONF_COLORS[Math.random()*CONF_COLORS.length|0],r:Math.random()*5+3,rot:Math.random()*360,rv:(Math.random()-.5)*14,life:1,sq:Math.random()>.5});
+  if(!confRunning)animConf();
+}
+function animConf(){
+  confRunning=true;ctx2.clearRect(0,0,cvs.width,cvs.height);
+  particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.38;p.rot+=p.rv;p.life-=.019;});
+  particles=particles.filter(p=>p.life>0);
+  particles.forEach(p=>{ctx2.save();ctx2.globalAlpha=p.life;ctx2.fillStyle=p.color;ctx2.translate(p.x,p.y);ctx2.rotate(p.rot*Math.PI/180);if(p.sq){ctx2.fillRect(-p.r,-p.r*.5,p.r*2,p.r);}else{ctx2.beginPath();ctx2.arc(0,0,p.r,0,Math.PI*2);ctx2.fill();}ctx2.restore();});
+  if(particles.length)requestAnimationFrame(animConf);else confRunning=false;
+}
+
+/* ── App ── */
+const TAGS=['sightseeing','food','transport','hotel','activity'];
+const TEMOJI={sightseeing:'🏛',food:'🍜',transport:'🚌',hotel:'🏨',activity:'🎯'};
+const DCOLORS=['dc0','dc1','dc2','dc3','dc4','dc5','dc6','dc7'];
+const CFGKEY='fam_trip_fb_cfg2';
+let db=null,unsub=null,stimer=null;
+let state={tripName:'Our Family Adventure',days:[]};
+
+function showSetup(){document.getElementById('setup-screen').style.display='flex';}
+
+function connectFirebase(){
+  const raw=document.getElementById('cfg-inp').value.trim();
+  const errEl=document.getElementById('setup-err');errEl.style.display='none';
+  let j=raw.replace(/^[^{]*/,'').replace(/[^}]*$/,'');
+  let cfg;
+  try{cfg=JSON.parse(j);}catch(e){
+    // try more lenient parse
+    try{j=j.replace(/(\w+)\s*:/g,'"$1":').replace(/'/g,'"');cfg=JSON.parse(j);}
+    catch(e2){errEl.textContent='Cannot parse config. Paste the raw JSON object. '+e2.message;errEl.style.display='block';return;}
+  }
+  if(!cfg.apiKey||!cfg.projectId){errEl.textContent='Missing apiKey or projectId.';errEl.style.display='block';return;}
+  localStorage.setItem(CFGKEY,JSON.stringify(cfg));
+  document.getElementById('setup-screen').style.display='none';
+  initFB(cfg);
+}
+
+function initFB(cfg){
+  try{if(!firebase.apps.length)firebase.initializeApp(cfg);db=firebase.firestore();setBadge('saving','connecting…');startSync();}
+  catch(e){setBadge('error','● error');console.error(e);}
+}
+
+function startSync(){
+  if(unsub)unsub();setBadge('saving','loading…');
+  unsub=db.collection('itinerary').doc('main').onSnapshot(snap=>{
+    if(snap.exists){state=snap.data();document.getElementById('trip-name').value=state.tripName||'';}
+    setBadge('live','● live');document.getElementById('footer-hint').style.display='block';render();
+  },e=>{setBadge('error','● error');console.error(e);});
+}
+
+function setBadge(t,txt){const el=document.getElementById('sync-badge');el.className='sync-pill sync-'+t;el.textContent=txt;}
+
+function save(){
+  if(!db)return;setBadge('saving','↑ saving…');clearTimeout(stimer);
+  stimer=setTimeout(()=>db.collection('itinerary').doc('main').set(state).then(()=>setBadge('live','● live')).catch(e=>{setBadge('error','● error');console.error(e);}),600);
+}
+
+function addDay(){
+  state.days.push({id:Date.now(),title:'New Day',date:'',collapsed:false,items:[]});
+  save();render();
+  setTimeout(()=>{const c=document.querySelectorAll('.day-card');if(c.length)c[c.length-1].scrollIntoView({behavior:'smooth',block:'center'});},120);
+}
+function removeDay(id){if(!confirm('Remove this day?'))return;state.days=state.days.filter(d=>d.id!==id);save();render();}
+function updateDay(id,f,v){const d=state.days.find(d=>d.id===id);if(d){d[f]=v;save();}}
+function toggleCol(id){const d=state.days.find(d=>d.id===id);if(d){d.collapsed=!d.collapsed;save();render();}}
+function addItem(dayId,name,tag){
+  if(!name.trim())return;
+  const d=state.days.find(d=>d.id===dayId);if(!d)return;
+  d.items.push({id:Date.now(),name:name.trim(),note:'',tag:tag||'sightseeing',done:false});
+  save();render();
+}
+function toggleItem(dayId,itemId,el){
+  const d=state.days.find(d=>d.id===dayId);if(!d)return;
+  const it=d.items.find(i=>i.id===itemId);if(!it)return;
+  it.done=!it.done;
+  if(it.done&&el){const r=el.getBoundingClientRect();spawnConfetti(r.left+r.width/2,r.top+r.height/2);el.classList.add('pop');setTimeout(()=>el.classList.remove('pop'),350);}
+  save();render();
+}
+function updateItem(dayId,itemId,f,v){const d=state.days.find(d=>d.id===dayId);if(!d)return;const it=d.items.find(i=>i.id===itemId);if(it){it[f]=v;save();}}
+function removeItem(dayId,itemId){const d=state.days.find(d=>d.id===dayId);if(!d)return;d.items=d.items.filter(i=>i.id!==itemId);save();render();}
+function clearAll(){if(!confirm('Clear everything?'))return;state.days=[];save();render();}
+function exportData(){const b=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='itinerary.json';a.click();}
+function importData(){const inp=document.createElement('input');inp.type='file';inp.accept='.json';inp.onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{try{const d=JSON.parse(ev.target.result);if(!d.days){alert('Invalid file');return;}state=d;document.getElementById('trip-name').value=state.tripName||'';save();render();}catch(e){alert('Error: '+e.message);}};r.readAsText(f);};inp.click();}
+
+document.getElementById('trip-name').addEventListener('blur',function(){state.tripName=this.value;save();});
+
+function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');}
+
+function render(){
+  let tot=0,dn=0;
+  state.days.forEach(d=>{tot+=d.items.length;dn+=d.items.filter(i=>i.done).length;});
+  const pct=tot?Math.round(dn/tot*100):0;
+  document.getElementById('s-days').textContent=state.days.length;
+  document.getElementById('s-plans').textContent=tot;
+  document.getElementById('s-done').textContent=dn;
+  document.getElementById('s-pct').textContent=pct+'%';
+  document.getElementById('prog-fill').style.width=pct+'%';
+  document.getElementById('prog-txt').textContent=dn+' / '+tot+' done';
+
+  const wrap=document.getElementById('days-wrap');
+  if(!state.days.length){
+    wrap.innerHTML='<div class="empty-state"><div class="empty-big">🗺️</div><p>No days yet!<br>Hit <strong>＋ Add Day</strong> to start your adventure.</p></div>';
+    return;
+  }
+
+  wrap.innerHTML=state.days.map((day,di)=>{
+    const dc=DCOLORS[di%DCOLORS.length];
+    const dt=day.items.length,dd2=day.items.filter(i=>i.done).length;
+    const dp=dt?Math.round(dd2/dt*100):0;
+    const itemsHTML=day.items.map(it=>`
+      <div class="item-row">
+        <div class="chk ${it.done?'done':''}" onclick="toggleItem(${day.id},${it.id},this)"></div>
+        <div class="item-inner">
+          <input class="item-name-inp ${it.done?'done':''}" value="${esc(it.name)}" placeholder="What's the plan?"
+            onblur="updateItem(${day.id},${it.id},'name',this.value)"
+            onkeydown="if(event.key==='Enter')this.blur()"/>
+          <input class="item-note-inp" value="${esc(it.note)}" placeholder="📍 Time, address, or note…"
+            onblur="updateItem(${day.id},${it.id},'note',this.value)"/>
+        </div>
+        <select class="tag-badge tag-${it.tag}" onchange="updateItem(${day.id},${it.id},'tag',this.value)">
+          ${TAGS.map(t=>`<option value="${t}" ${t===it.tag?'selected':''}>${TEMOJI[t]} ${t}</option>`).join('')}
+        </select>
+        <button class="item-del" onclick="removeItem(${day.id},${it.id})">✕</button>
+      </div>`).join('');
+
+    return `<div class="day-card ${dc} ${day.collapsed?'collapsed':''}" id="dc-${day.id}">
+      <div class="day-top" onclick="toggleCol(${day.id})">
+        <span class="day-num-badge">Day ${di+1}</span>
+        <input type="date" class="day-date-inp" value="${esc(day.date)}"
+          onclick="event.stopPropagation()" onchange="updateDay(${day.id},'date',this.value)"/>
+        <input class="day-title-inp" value="${esc(day.title)}" placeholder="What's happening?"
+          onclick="event.stopPropagation()"
+          onblur="updateDay(${day.id},'title',this.value)"
+          onkeydown="if(event.key==='Enter')this.blur()"/>
+        <span class="day-count-pill">${dd2}/${dt} ✓</span>
+        <button class="col-btn">▾</button>
+        <button class="day-del-btn" onclick="event.stopPropagation();removeDay(${day.id})">✕</button>
+      </div>
+      <div class="day-stripe"><div class="day-stripe-fill" style="width:${dp}%"></div></div>
+      <div class="day-body">
+        ${itemsHTML}
+        <div class="add-row">
+          <input class="add-inp" id="ai-${day.id}" placeholder="＋ Add a plan…"
+            onkeydown="if(event.key==='Enter'){addItem(${day.id},this.value,document.getElementById('at-${day.id}').value);this.value='';}"/>
+          <select class="add-tag-sel" id="at-${day.id}">
+            ${TAGS.map(t=>`<option value="${t}">${TEMOJI[t]} ${t}</option>`).join('')}
+          </select>
+          <button class="add-item-btn" onclick="const i=document.getElementById('ai-${day.id}');addItem(${day.id},i.value,document.getElementById('at-${day.id}').value);i.value=''">Add</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+(function(){
+  const s=localStorage.getItem(CFGKEY);
+  if(s){try{const c=JSON.parse(s);document.getElementById('setup-screen').style.display='none';initFB(c);}catch(e){showSetup();}}
+  render();
+})();
+</script>
+</body>
+</html>
